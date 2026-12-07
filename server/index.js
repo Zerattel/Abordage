@@ -70,6 +70,19 @@ io.engine.use(sessionMiddleware);
 app.use('/auth/discord', authRouter);
 app.use(express.static(path.join(__dirname, '../public')));
 
+// Список звуков выбора юнитов: просто клади файлы в public/sounds/select (см. README.txt в этой папке)
+app.get('/api/sounds/select', (req, res) => {
+    const fs = require('fs');
+    const dir = path.join(__dirname, '../public/sounds/select');
+    let files = [];
+    try {
+        files = fs.readdirSync(dir).filter(f => /\.(mp3|ogg|wav|m4a|webm)$/i.test(f));
+    } catch (e) { /* папки нет - звуков нет */ }
+    files.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(files);
+});
+
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, '../public/index.html'));
 });
@@ -632,7 +645,7 @@ io.on('connection', (socket) => {
         attacker.dynamicMobility = 0;
 
         // Формируем логи
-        const attackerUser = user.discordName || "Неизвестный игрок";
+        const attackerUser = user.username || "Неизвестный игрок";
         const logMsg = `${attackerUser} совершил атаку за ${attacker.name} по ${target.name} на [${target.x}, ${target.y}] (${data.diceCount}d${data.diceFaces} П/П:${data.threshold}, Б/П:${data.armorPen})`;
 
         let webhookLines = [

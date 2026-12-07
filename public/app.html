@@ -83,6 +83,66 @@
             0%, 100% { transform: scale(1); text-shadow: 0 0 4px #ffff00; }
             50% { transform: scale(1.25); text-shadow: 0 0 12px #ffff00; }
         }
+
+        /* ===== Холст-камера: поле занимает всё свободное место, тянется мышью, зумится колесом ===== */
+        .main-view { overflow: hidden; padding: 50px 0 0 0; align-items: stretch; min-width: 0; }
+        #gm-tools, #presets-bar { margin-left: 10px; margin-right: 10px; }
+        #map-viewport { position: relative; flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; background: #0a0a0a; }
+        #battle-map { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+        #battle-map.panning { cursor: grabbing; }
+
+        /* ===== Плашка выбранного юнита ===== */
+        .sup {
+            position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; z-index: 5;
+            width: max-content; min-width: min(468px, calc(100% - 16px)); max-width: calc(100% - 16px); height: 128px; box-sizing: border-box; overflow: hidden;
+            display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 18px 8px 18px;
+            --team: #00ff66; --team-soft: rgba(0,255,0,0.42); --stripe: rgba(0,255,0,0.16);
+            background: repeating-linear-gradient(45deg, var(--stripe) 0, var(--stripe) 16px, transparent 16px, transparent 32px), rgba(8, 8, 8, 0.74);
+            border-left: 3px solid var(--team); border-top: 1px solid rgba(255,255,255,0.22);
+            clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%);
+            backdrop-filter: blur(3px);
+            font-size: 13px;
+            opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(18px);
+            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+        }
+        .sup.show { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0); transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s; }
+        .sup.pop { animation: sup-pop 0.22s ease-out; }
+        @keyframes sup-pop { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        .sup::after {
+            content: ''; position: absolute; top: 0; right: 0; width: 30px; height: 30px; pointer-events: none;
+            background: linear-gradient(to top right, transparent calc(50% - 0.8px), rgba(255,255,255,0.4) calc(50% - 0.8px), rgba(255,255,255,0.4) calc(50% + 0.8px), transparent calc(50% + 0.8px));
+        }
+        .sup-stats { flex: 1 1 auto; min-width: 0; overflow: hidden; line-height: 1.6; white-space: nowrap; }
+        .sup-label { color: rgba(255,255,255,0.55); font-size: 12px; }
+        .sup-stats b { color: #fff; }
+        #sup-hp { color: #00ff66; }
+        #sup-conc { color: #00ffff; }
+        .sup-portrait { flex: none; width: 110px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .sup-frame {
+            width: 94px; height: 94px; padding: 4px; box-sizing: border-box; background: var(--team-soft);
+            clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+        }
+        .sup-frame img {
+            width: 100%; height: 100%; object-fit: cover; display: block; background: #000;
+            clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+        }
+        .sup-name { max-width: 110px; font-size: 11px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; color: var(--team); }
+        .sup-buttons { flex: none; width: 135px; display: flex; flex-direction: column; gap: 10px; }
+        .sup-btn {
+            height: 31px; border: 0; cursor: pointer; font-family: inherit; font-weight: bold; font-size: 11px; letter-spacing: 0.5px; color: #fff;
+            background: rgba(255,255,255,0.14); transition: background 0.15s;
+            clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+        }
+        .sup-btn:hover { background: rgba(255,255,255,0.3); }
+        .sup-btn-close { background: rgba(140, 30, 30, 0.8); }
+        .sup-btn-close:hover { background: rgba(210, 45, 45, 0.95); }
+        /* Узкое окно: плашка уменьшается, чтобы не вылезать за карту */
+        @media (max-width: 900px) {
+            .sup { gap: 8px; padding: 8px 10px 8px 12px; font-size: 11px; }
+            .sup-label { font-size: 10px; }
+            .sup-portrait { width: 84px; } .sup-frame { width: 76px; height: 76px; } .sup-name { max-width: 84px; font-size: 10px; }
+            .sup-buttons { width: 104px; } .sup-btn { font-size: 9px; letter-spacing: 0; }
+        }
     </style>
 </head>
 <body>
@@ -115,8 +175,10 @@
 
         <div id="zoom-controls" style="position: fixed; top: 10px; left: 300px; z-index: 20; display: flex; gap: 4px; align-items: center;">
             <button class="btn-action" onclick="adjustZoom(-5)" style="padding: 4px 10px; font-size: 14px; line-height: 1;">−</button>
-            <span id="zoom-level" style="font-size: 11px; color: rgba(255,255,255,0.6); min-width: 32px; text-align: center;">40px</span>
+            <span id="zoom-level" style="font-size: 11px; color: rgba(255,255,255,0.6); min-width: 32px; text-align: center;">100%</span>
             <button class="btn-action" onclick="adjustZoom(5)" style="padding: 4px 10px; font-size: 14px; line-height: 1;">+</button>
+            <button class="btn-action" onclick="fitCamera()" title="Показать всю карту" style="padding: 4px 10px; font-size: 14px; line-height: 1;">⌖</button>
+            <button class="btn-action" id="sfx-toggle" onclick="toggleSfx()" title="Звуки выбора юнитов" style="padding: 4px 8px; font-size: 14px; line-height: 1;">🔊</button>
         </div>
 
         <div id="boss-bar" style="display: none; position: fixed; top: 115px; left: 50%; transform: translateX(-50%); width: 380px; z-index: 50; padding: 12px 18px; background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 100%); border: 1px solid white; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); backdrop-filter: blur(4px); box-shadow: 0 0 20px rgba(0,0,0,0.6);">
@@ -184,7 +246,27 @@
             <div id="preset-list" style="display: flex; gap: 6px; flex-wrap: wrap; margin-left: 10px;"></div>
         </div>
 
-        <canvas id="battle-map" style="background-color: #0a0a0a; cursor: crosshair; border: 1px solid rgba(255,255,255,0.2);"></canvas>
+        <div id="map-viewport">
+            <canvas id="battle-map"></canvas>
+
+            <!-- Плашка выбранного юнита (заполняется из js/unit-panel.js) -->
+            <div id="selected-unit-panel" class="sup">
+                <div class="sup-stats">
+                    <div><span class="sup-label">Остаток мобильности:</span> <b id="sup-mob">–</b></div>
+                    <div><span class="sup-label">УЕЗ:</span> <b id="sup-hp">–</b></div>
+                    <div><span class="sup-label">Концентрация:</span> <b id="sup-conc">–</b></div>
+                    <div><span class="sup-label" title="ХП / барьер">Бронирование:</span> <b id="sup-armor">–</b></div>
+                </div>
+                <div class="sup-portrait">
+                    <div class="sup-frame"><img id="sup-avatar" alt=""></div>
+                    <div class="sup-name" id="sup-name"></div>
+                </div>
+                <div class="sup-buttons">
+                    <button type="button" class="sup-btn" id="sup-open">ОТКРЫТЬ КАРТОЧКУ</button>
+                    <button type="button" class="sup-btn sup-btn-close" id="sup-close">СНЯТЬ ВЫБОР</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div id="character-card-modal" style="display: none; position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 100; justify-content: center; align-items: center; backdrop-filter: blur(5px);">
@@ -207,6 +289,8 @@
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
+    <script src="js/camera.js"></script>
+    <script src="js/unit-panel.js"></script>
     <script>
         const logContent = document.getElementById('log-content');
         let socket; 
@@ -231,6 +315,17 @@
         let visibilityGrid = []; // Массив Тумана Войны
 
         const avatarCache = {};
+        // Картинка аватара создаётся один раз и запоминается (раньше создавалась заново при каждой перерисовке)
+        function getAvatarImage(url) {
+            let img = avatarCache[url];
+            if (!img) {
+                img = new Image();
+                img.onload = () => { if (typeof requestRedraw === 'function') requestRedraw(); };
+                img.src = url;
+                avatarCache[url] = img;
+            }
+            return img;
+        }
         const DEFAULT_AVATAR = 'https://edassets.org/static/img/missions/pirate.png';
 
         function addLog(message, isSystem = false) {
@@ -422,8 +517,11 @@
                 
                 document.getElementById('round-counter').innerText = `РАУНД ${data.currentRound} // ОЧЕРЕДЬ`;
                 
-                canvas.width = GRID_SIZE * CELL_SIZE;
-                canvas.height = GRID_SIZE * CELL_SIZE;
+                cameraReady = true;
+                resizeCanvasToViewport();
+                // Камеру сбрасываем только когда сменился размер сетки, а не при каждом обновлении карты
+                const fitKey = GRID_SIZE + ':' + CELL_SIZE;
+                if (fitKey !== lastFitKey) { lastFitKey = fitKey; fitCamera(); }
                 refreshSelectionReach();
                 loadBackgroundImage(data.background);
                 renderQueue(); 
@@ -523,27 +621,22 @@
         function requestNextRound() { socket.emit('next_round'); }
 
         function updateCellSize() {
-            CELL_SIZE = parseInt(document.getElementById('cell-size-input').value) || 40;
-            canvas.width = GRID_SIZE * CELL_SIZE;
-            canvas.height = GRID_SIZE * CELL_SIZE;
-            syncZoomUI();
-            drawMap();
+            CELL_SIZE = Math.max(10, Math.min(200, parseInt(document.getElementById('cell-size-input').value) || 40));
+            lastFitKey = GRID_SIZE + ':' + CELL_SIZE;
+            fitCamera();
         }
 
         // Масштабирование карты, доступное игрокам (локально, только в их браузере)
         function adjustZoom(delta) {
-            CELL_SIZE = Math.max(15, Math.min(100, CELL_SIZE + delta));
-            canvas.width = GRID_SIZE * CELL_SIZE;
-            canvas.height = GRID_SIZE * CELL_SIZE;
-            syncZoomUI();
-            drawMap();
+            // Кнопки − / + : приближаем к центру окна просмотра
+            zoomAtViewPoint(viewW / 2, viewH / 2, delta > 0 ? 1.25 : 1 / 1.25);
         }
 
         function syncZoomUI() {
             const input = document.getElementById('cell-size-input');
             if (input) input.value = CELL_SIZE;
             const label = document.getElementById('zoom-level');
-            if (label) label.innerText = CELL_SIZE + 'px';
+            if (label) label.innerText = Math.round(cam.zoom * 100) + '%';
         }
 
         function resizeMap() {
@@ -768,6 +861,8 @@
 
         // --- ЛОГИКА КАРТОЧКИ ПЕРСОНАЖА ---
         let editingEntityId = null;
+        // let-переменная не видна как window.editingEntityId, а effects.js и combat.js ищут именно её
+        Object.defineProperty(window, 'editingEntityId', { get: () => editingEntityId });
 
         function openCharacterCard(id) {
             const ent = localEntities.find(e => e.id === id);
@@ -1057,7 +1152,24 @@
         }
 
         // --- ЛОГИКА ТУМАНА ВОЙНЫ ---
+        // Подпись входных данных тумана: пока она не изменилась, пересчитывать туман не нужно
+        // (иначе каждое движение мыши при перетаскивании карты гоняло бы сотни лучей зрения)
+        let fowCacheKey = '';
+        function fowSignature() {
+            let h = 0;
+            for (let y = 0; y < GRID_SIZE; y++) {
+                const row = localGrid[y];
+                if (!row) continue;
+                for (let x = 0; x < GRID_SIZE; x++) h = (h * 31 + (row[x] | 0) + 7) | 0;
+            }
+            const allies = localEntities.filter(e => e.affiliation === 'player').map(e => e.x + ',' + e.y).join(';');
+            return (isEffectiveGM() ? 'gm' : 'pl') + ':' + GRID_SIZE + ':' + h + ':' + allies;
+        }
+
         function computeFoW() {
+            const fowKey = fowSignature();
+            if (fowKey === fowCacheKey && visibilityGrid.length === GRID_SIZE) return;
+            fowCacheKey = fowKey;
             visibilityGrid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(0));
             if (isEffectiveGM()) {
                 visibilityGrid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(1));
@@ -1091,13 +1203,23 @@
         function drawMap() {
             computeFoW(); // Считаем видимость перед отрисовкой слоев
             updateBossBar(); // Обновляем шкалу здоровья босса, если он есть на поле
+            if (typeof updateSelectedPanel === 'function') updateSelectedPanel(); // Плашка выбранного юнита
 
+            // Камера: очищаем экран, затем рисуем в "мировых" координатах (клетка = CELL_SIZE)
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            if (bgImage) ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height);
+            const camScale = dpr * cam.zoom;
+            ctx.setTransform(camScale, 0, 0, camScale, -cam.x * camScale, -cam.y * camScale);
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineWidth = 1; ctx.setLineDash([]);
+            const worldPx = GRID_SIZE * CELL_SIZE;
+            ctx.fillStyle = '#0d0d0d'; ctx.fillRect(0, 0, worldPx, worldPx);
+            if (bgImage) ctx.drawImage(bgImage, 0, 0, worldPx, worldPx);
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2 / cam.zoom; ctx.strokeRect(0, 0, worldPx, worldPx); ctx.lineWidth = 1;
             
-            // 1. Отрисовка Клеток и Тумана
-            for(let y = 0; y < GRID_SIZE; y++) {
-                for(let x = 0; x < GRID_SIZE; x++) {
+            // 1. Отрисовка Клеток и Тумана (только те клетки, что попали в кадр)
+            const vis = visibleCellRange();
+            for(let y = vis.y0; y <= vis.y1; y++) {
+                for(let x = vis.x0; x <= vis.x1; x++) {
                     const cellValue = localGrid[y] ? localGrid[y][x] : 1;
                     const cx = x * CELL_SIZE; const cy = y * CELL_SIZE;
 
@@ -1126,8 +1248,8 @@
             const selectedEnt = localEntities.find(e => e.id === selectedEntityId);
             if (selectedEnt && reachableData) {
                 ctx.fillStyle = 'rgba(0, 255, 0, 0.08)';
-                for(let y = 0; y < GRID_SIZE; y++) {
-                    for(let x = 0; x < GRID_SIZE; x++) {
+                for(let y = vis.y0; y <= vis.y1; y++) {
+                    for(let x = vis.x0; x <= vis.x1; x++) {
                         if (visibilityGrid[y] && visibilityGrid[y][x] !== 0 && reachableData.costs[y] && reachableData.costs[y][x] !== Infinity && (x !== selectedEnt.x || y !== selectedEnt.y)) {
                             ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
                         }
@@ -1204,14 +1326,13 @@
                 ctx.fill();
 
                 // Отрисовка портрета (аватарки) внутри круга
-                const avatarImg = new Image();
-                avatarImg.src = ent.avatarUrl || ent.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+                const avatarImg = getAvatarImage(ent.avatarUrl || ent.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png');
                 
                 ctx.save();
                 ctx.beginPath();
                 ctx.arc(cx, cy, r - 2, 0, Math.PI * 2); // Радиус чуть меньше, чтобы оставить цветной ободок
                 ctx.clip();
-                ctx.drawImage(avatarImg, cx - r, cy - r, r * 2, r * 2);
+                if (avatarImg.complete && avatarImg.naturalWidth > 0) ctx.drawImage(avatarImg, cx - r, cy - r, r * 2, r * 2);
                 ctx.restore();
 
                 // Ромб команды над фишкой босса (имя начинается с ♦)
@@ -1319,22 +1440,7 @@
         let isDrawing = false;
         let lastPaintedCell = { x: -1, y: -1 };
 
-        canvas.addEventListener('mousedown', (e) => {
-            if (!localGrid || localGrid.length === 0) return; 
-            isDrawing = true; handleCanvasInteraction(e);
-        });
-
-        canvas.addEventListener('mousemove', (e) => { 
-            const rect = canvas.getBoundingClientRect();
-            const x = Math.floor((e.clientX - rect.left) / CELL_SIZE); const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
-            
-            if (!hoverCell || hoverCell.x !== x || hoverCell.y !== y) {
-                hoverCell = { x, y }; drawMap(); // Перерисовываем при смещении мыши
-            }
-            if (isDrawing) handleCanvasInteraction(e); 
-        });
-        canvas.addEventListener('mouseout', () => { hoverCell = null; drawMap(); });
-        window.addEventListener('mouseup', () => { isDrawing = false; lastPaintedCell = { x: -1, y: -1 }; });
+        // Обработчики мыши (клик, перетаскивание карты, колесо) теперь живут в js/camera.js
 
         function selectEntity(id) {
             const ent = localEntities.find(e => e.id === id);
@@ -1347,6 +1453,9 @@
             // НОВОЕ: Смотрим на реальные права аккаунта, а не на визуальный режим
             const isRealGM = typeof currentUser !== 'undefined' && currentUser ? currentUser.isGM : false;
             
+            // Рация: звук при выборе союзного юнита (файлы лежат в public/sounds/select)
+            if (ent.affiliation === 'player' && typeof playSelectSound === 'function') playSelectSound();
+
             // ГМ может выделять всех всегда. Игрок - только своих.
             const canControl = isRealGM || ent.affiliation === 'player';
             
@@ -1361,8 +1470,12 @@
         }
 
         function handleCanvasInteraction(e) {
-            const rect = canvas.getBoundingClientRect();
-            const x = Math.floor((e.clientX - rect.left) / CELL_SIZE); const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
+            const cell = screenToCell(e.clientX, e.clientY); // с учётом камеры (сдвиг и зум)
+            const x = cell.x, y = cell.y;
+            const modeSel = document.getElementById('mode-select');
+            const gmPainting = isEffectiveGM() && modeSel && modeSel.value === 'paint';
+            // Клик за пределами карты (теперь вокруг неё есть пустое место) не должен ничего рисовать и спавнить
+            if ((x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) && (isSpawning || gmPainting)) return;
             
             // НОВОЕ: Перехват клика для спавна
             if (isSpawning && isEffectiveGM() && e.type === 'mousedown') {
@@ -1388,7 +1501,9 @@
                     localGrid[y][x] = type; drawMap(); socket.emit('cell_clicked', { x, y, type });
                 }
             } else if (mode === 'play' && e.type === 'mousedown') {
-                const clickedEntity = localEntities.find(ent => ent.x === x && ent.y === y);
+                let clickedEntity = localEntities.find(ent => ent.x === x && ent.y === y);
+                // Игрок не может выделить фишку, спрятанную в тумане войны (иначе так можно вычислять врагов)
+                if (clickedEntity && !isEffectiveGM() && visibilityGrid[y] && visibilityGrid[y][x] === 0) clickedEntity = undefined;
 
                 // ПЕРЕХВАТ ДЛЯ РЕЖИМА АТАКИ (Из модуля combat.js)
                 if (typeof window.isTargeting !== 'undefined' && window.isTargeting) {
