@@ -124,6 +124,7 @@ function visibleCellRange() {
     map.addEventListener('contextmenu', (e) => e.preventDefault());
 
     map.addEventListener('mousedown', (e) => {
+        if (Date.now() - lastTouchTime < 800) return;   // "эхо" мыши после касания пальцем игнорируем
         if (!cameraReady || !localGrid || localGrid.length === 0) return;
         if (e.button === 0 && isPaintMode() && !isSpawning) {
             isDrawing = true;

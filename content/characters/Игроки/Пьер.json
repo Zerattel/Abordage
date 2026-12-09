@@ -1,0 +1,22 @@
+{
+  "kind": "character",
+  "name": "Пьер",
+  "avatarUrl": "https://i.ibb.co/RG918bgr/image.png",
+  "description": "",
+  "affiliation": "player",
+  "maxHp": 100,
+  "maxConcentration": 0,
+  "mobility": 15,
+  "armor": 0,
+  "barrierArmor": 0,
+  "tankWithConcentration": false,
+  "presets": [
+    {
+      "name": "Строй",
+      "attack": "5d4",
+      "threshold": 1,
+      "range": 15,
+      "armorPen": 0
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Комбатант",
+  "avatarUrl": "/media/avatars/Комбатант.webp",
+  "description": "",
+  "affiliation": "enemy",
+  "maxHp": 130,
+  "maxConcentration": 100,
+  "mobility": 20,
+  "armor": 3,
+  "barrierArmor": 1,
+  "tankWithConcentration": true,
+  "presets": [
+    {
+      "name": "Стрекоза",
+      "attack": "3d15",
+      "threshold": 7,
+      "range": 25,
+      "armorPen": 3
+    }
+  ],
+  "kind": "character"
+}

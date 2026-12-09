@@ -1,0 +1,22 @@
+{
+  "name": "Корсар",
+  "avatarUrl": "/media/avatars/Корсар.webp",
+  "description": "",
+  "affiliation": "enemy",
+  "maxHp": 90,
+  "maxConcentration": 0,
+  "mobility": 12,
+  "armor": 1,
+  "barrierArmor": 0,
+  "tankWithConcentration": false,
+  "presets": [
+    {
+      "name": "Строй",
+      "attack": "2d10",
+      "threshold": 1,
+      "range": 15,
+      "armorPen": 0
+    }
+  ],
+  "kind": "character"
+}

@@ -1,0 +1,22 @@
+{
+  "kind": "character",
+  "name": "Клементина",
+  "avatarUrl": "https://i.ibb.co/zWNRVWXY/image.png",
+  "description": "",
+  "affiliation": "player",
+  "maxHp": 100,
+  "maxConcentration": 0,
+  "mobility": 15,
+  "armor": 0,
+  "barrierArmor": 0,
+  "tankWithConcentration": false,
+  "presets": [
+    {
+      "name": "Локуст",
+      "attack": "4d8",
+      "threshold": 3,
+      "range": 10,
+      "armorPen": 0
+    }
+  ]
+}

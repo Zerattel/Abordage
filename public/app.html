@@ -2,7 +2,9 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
     <title>Abordage | Battlefield</title>
+    <link rel="stylesheet" href="fonts/exo2.css">
     <style>
         .hidden-mobile { display: none !important; }
         :root {
@@ -14,7 +16,7 @@
         body {
             background-color: var(--bg-color);
             color: var(--text-color);
-            font-family: 'Courier New', Courier, monospace;
+            font-family: 'Exo 2', 'Segoe UI', Arial, sans-serif;
             margin: 0;
             display: flex;
             height: 100vh;
@@ -143,10 +145,49 @@
             .sup-portrait { width: 84px; } .sup-frame { width: 76px; height: 76px; } .sup-name { max-width: 84px; font-size: 10px; }
             .sup-buttons { width: 104px; } .sup-btn { font-size: 9px; letter-spacing: 0; }
         }
+        button, input, select, textarea { font-family: inherit; }
+        #battle-map { touch-action: none; }
+        #mobile-bar, .drawer-backdrop { display: none; }
+
+        /* ===== Телефоны и узкие окна: очередь и журнал выезжают сбоку, инструменты Рассказчика сворачиваются ===== */
+        @media (max-width: 860px) {
+            body { display: block; position: fixed; inset: 0; height: auto; }
+            .main-view { position: absolute; inset: 0; border: 0; padding-top: 0; }
+            .main-view > .header-cut:first-child { display: none; }
+            .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: min(86vw, 330px); z-index: 70; transform: translateX(-104%); transition: transform 0.22s ease; background: #050505; padding-bottom: calc(15px + env(safe-area-inset-bottom)); }
+            body.drawer-left .sidebar { transform: none; }
+            #system-log-panel, #system-log-panel.hidden-mobile { display: flex !important; position: fixed; right: 0; top: 0; bottom: 0; width: min(86vw, 330px); z-index: 70; transform: translateX(104%); transition: transform 0.22s ease; background: #050505; }
+            body.drawer-right #system-log-panel { transform: none; }
+            .drawer-backdrop { position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,0.6); }
+            body.drawer-left .drawer-backdrop, body.drawer-right .drawer-backdrop { display: block; }
+            #mobile-bar { display: flex; position: absolute; top: 0; left: 0; right: 0; z-index: 30; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px; pointer-events: none; align-items: center; }
+            #mobile-bar button { pointer-events: auto; background: rgba(0,0,0,0.78); color: #fff; border: 1px solid rgba(255,255,255,0.6); font-size: 18px; width: 42px; height: 42px; cursor: pointer; padding: 0; }
+            #mobile-bar .mb-spacer { flex: 1; }
+            body:not(.is-gm) #mb-gm { display: none; }
+            #zoom-controls { left: auto !important; right: 8px; top: calc(58px + env(safe-area-inset-top)) !important; flex-direction: column; background: rgba(0,0,0,0.55); padding: 4px; }
+            #zoom-controls .btn-action { padding: 8px 12px !important; font-size: 18px !important; }
+            #gm-tools { display: none !important; position: absolute; top: calc(54px + env(safe-area-inset-top)); left: 8px; right: 8px; max-height: 62vh; overflow: auto; z-index: 40; background: rgba(5,5,5,0.97) !important; margin: 0 !important; }
+            body.gm-open #gm-tools { display: flex !important; }
+            body.gm-open #zoom-controls { display: none; }
+            #gm-tools .btn-action { padding: 10px 12px !important; }
+            #boss-bar { top: calc(60px + env(safe-area-inset-top)) !important; width: min(380px, 92vw) !important; }
+            #character-card-modal { position: fixed !important; width: 100% !important; height: 100% !important; }
+            #character-card-modal > .panel { width: 94vw !important; max-height: 90vh !important; }
+        }
+        @media (max-width: 560px) {
+            .sup { display: grid; grid-template-columns: 74px 1fr; grid-template-areas: "ava stats" "ava btns"; height: auto; min-width: 0; width: calc(100% - 8px); gap: 4px 10px; padding: 8px 10px 8px 12px; align-items: center; bottom: env(safe-area-inset-bottom); }
+            .sup-portrait { grid-area: ava; width: 74px; }
+            .sup-frame { width: 70px; height: 70px; }
+            .sup-name { max-width: 74px; font-size: 9px; }
+            .sup-stats { grid-area: stats; font-size: 11px; line-height: 1.45; white-space: normal; }
+            .sup-buttons { grid-area: btns; width: auto; flex-direction: row; gap: 6px; }
+            .sup-btn { flex: 1; height: 36px; font-size: 10px; }
+        }
     </style>
 </head>
 <body>
 
+    <div class="drawer-backdrop" onclick="closeMobilePanels()"></div>
     <div class="panel sidebar">
         <div id="user-profile">
             <img id="user-avatar" src="" alt="SYS">
@@ -165,13 +206,20 @@
                 </div>
             
             <button class="btn-action" id="ready-btn" onclick="toggleReady()" style="display: none; background: #333; color: white;">ПОДТВЕРДИТЬ ХОД</button>
-            <button class="btn-action" onclick="document.getElementById('system-log-panel').classList.toggle('hidden-mobile')" style="margin-top: 10px; background: transparent; border: 1px solid white; color: white; font-size: 10px;">[ ПОКАЗАТЬ / СКРЫТЬ ЖУРНАЛ ]</button>
+            <button class="btn-action" onclick="toggleLogPanel()" style="margin-top: 10px; background: transparent; border: 1px solid white; color: white; font-size: 10px;">[ ПОКАЗАТЬ / СКРЫТЬ ЖУРНАЛ ]</button>
             <button class="btn-action" id="end-round-btn" onclick="requestNextRound()" style="display: none; background: #fff; color: #000;">ЗАКОНЧИТЬ РАУНД (ГМ)</button>
         </div>
     </div>
 
     <div class="main-view">
         <div class="header-cut" style="position: absolute; top: 0; left: 0; right: 0; text-align: center; border-bottom: none; border-top: 2px solid white; z-index: 10;">ТАКТИЧЕСКАЯ СЕТКА</div>
+
+        <div id="mobile-bar">
+            <button onclick="toggleSidebar()" title="Очередь ходов">☰</button>
+            <button id="mb-gm" onclick="toggleGmTools()" title="Инструменты Рассказчика">⚙</button>
+            <span class="mb-spacer"></span>
+            <button onclick="toggleLogPanel()" title="Журнал">📜</button>
+        </div>
 
         <div id="zoom-controls" style="position: fixed; top: 10px; left: 300px; z-index: 20; display: flex; gap: 4px; align-items: center;">
             <button class="btn-action" onclick="adjustZoom(-5)" style="padding: 4px 10px; font-size: 14px; line-height: 1;">−</button>
@@ -216,9 +264,11 @@
                 <option value="5">Стекло</option>
             </select>
             
+            <button class="btn-action" onclick="openLibrary()" style="padding: 6px 10px; font-size: 12px; background: #ffee00; color: black; border: 1px solid white; font-weight: bold;">📚 БИБЛИОТЕКА</button>
+
             <span style="font-size: 12px; font-weight: bold; margin-left: 10px;">ФОН:</span>
-            <input type="text" id="bg-url-input" placeholder="URL картинки..." style="background: black; color: white; border: 1px solid white; padding: 5px; width: 150px; font-family: inherit;">
-            <button class="btn-action" onclick="setMapBackground()" style="padding: 6px; font-size: 12px;">ОК</button>
+            <button class="btn-action" onclick="pickBackground()" style="padding: 6px; font-size: 12px;">🖼 ВЫБРАТЬ</button>
+            <button class="btn-action" onclick="clearBackground()" title="Убрать фон" style="padding: 6px 8px; font-size: 12px; background: #333; color: white; border: 1px solid white;">✕</button>
 
             <span style="font-size: 12px; font-weight: bold; margin-left: 10px; color: #00ffff;">МАСШТАБ:</span>
             <input type="number" id="cell-size-input" value="40" style="width: 45px; background: black; color: #00ffff; border: 1px solid #00ffff; padding: 5px; font-family: inherit;" onchange="updateCellSize()">
@@ -229,21 +279,8 @@
             
             <button class="btn-action" onclick="exportGrid()" style="margin-left: 10px; padding: 6px; font-size: 12px; background: #333; color: white; border: 1px solid white;">ЭКСПОРТ СЕТКИ</button>
             <input type="text" id="gm-webhook-url" placeholder="URL Discord Вебхука" style="background: black; color: white; border: 1px solid #555; padding: 5px; flex-grow: 1; max-width: 300px; font-family: inherit; font-size: 12px;" onchange="socket.emit('set_webhook', this.value)">
-            <button class="btn-action" onclick="requestSave()" style="margin-left: 10px; padding: 6px; font-size: 12px; background: #00aa00; color: white; border: 1px solid white;">SAVE</button>
-            
-            <input type="file" id="load-save-input" accept=".json" style="display: none;" onchange="handleLoadSave(event)">
-            <button class="btn-action" onclick="document.getElementById('load-save-input').click()" style="margin-left: 5px; padding: 6px; font-size: 12px; background: #aa0000; color: white; border: 1px solid white;">LOAD</button>
+            <button class="btn-action" onclick="saveMapToLibrary()" title="Сохранить карту, фишки и раунд в content/maps/Сохранения" style="margin-left: 10px; padding: 6px; font-size: 12px; background: #00aa00; color: white; border: 1px solid white;">💾 В БИБЛИОТЕКУ</button>
             <button class="btn-action" onclick="prepareSpawn()" style="margin-left: auto; padding: 6px 10px; font-size: 12px; background: #ff0000; color: white; border: 1px solid white;">+ СПАВН ВРАГА</button>
-        </div>
-
-        <div id="presets-bar" style="display: none; margin-bottom: 15px; background: rgba(255,255,255,0.05); padding: 10px; border: 1px solid rgba(255,255,255,0.2); gap: 10px; align-items: center; z-index: 10; flex-wrap: wrap;">
-            <span style="font-size: 12px; font-weight: bold; color: #00ffff;">ПРЕСЕТЫ:</span>
-
-            <input type="file" id="preset-import-input" accept=".json" multiple style="display: none;" onchange="handlePresetImport(event)">
-            <button class="btn-action" onclick="document.getElementById('preset-import-input').click()" style="padding: 6px; font-size: 12px; background: #333; color: white; border: 1px solid white;">+ ИМПОРТ</button>
-            <button class="btn-action" onclick="exportSelectedAsPreset()" style="padding: 6px; font-size: 12px; background: #333; color: white; border: 1px solid white;">ЭКСПОРТ ВЫБРАННОГО</button>
-
-            <div id="preset-list" style="display: flex; gap: 6px; flex-wrap: wrap; margin-left: 10px;"></div>
         </div>
 
         <div id="map-viewport">
@@ -283,7 +320,7 @@
 
     <div class="panel log-panel" id="system-log-panel">
         <div class="header-cut">СИСТЕМНЫЙ ЖУРНАЛ</div>
-        <div id="log-content" style="flex-grow: 1; overflow-y: auto; font-size: 13px; color: rgba(255,255,255,0.8); font-family: monospace;">
+        <div id="log-content" style="flex-grow: 1; overflow-y: auto; font-size: 13px; color: rgba(255,255,255,0.8); font-family: inherit;">
             <div class="log-entry">> Инициализация интерфейса...</div>
         </div>
     </div>
@@ -291,6 +328,9 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/camera.js"></script>
     <script src="js/unit-panel.js"></script>
+    <script src="/js/library-browser.js"></script>
+    <script src="js/library-ui.js"></script>
+    <script src="js/mobile.js"></script>
     <script>
         const logContent = document.getElementById('log-content');
         let socket; 
@@ -321,12 +361,18 @@
             if (!img) {
                 img = new Image();
                 img.onload = () => { if (typeof requestRedraw === 'function') requestRedraw(); };
+                img.onerror = () => { if (url !== DEFAULT_AVATAR) avatarCache[url] = getAvatarImage(DEFAULT_AVATAR); };
                 img.src = url;
                 avatarCache[url] = img;
             }
             return img;
         }
-        const DEFAULT_AVATAR = 'https://edassets.org/static/img/missions/pirate.png';
+        const DEFAULT_AVATAR = '/img/default-avatar.svg';
+        // Если картинка не загрузилась (мёртвая старая ссылка), подставляем значок по умолчанию
+        document.addEventListener('error', (e) => {
+            const t = e.target;
+            if (t && t.tagName === 'IMG' && !t.dataset.fallback && !String(t.src).endsWith(DEFAULT_AVATAR)) { t.dataset.fallback = '1'; t.src = DEFAULT_AVATAR; }
+        }, true);
 
         function addLog(message, isSystem = false) {
             const color = isSystem ? '#00ff00' : 'rgba(255,255,255,0.5)';
@@ -334,124 +380,14 @@
             logContent.scrollTop = logContent.scrollHeight;
         }
 
-        // --- СИСТЕМА СОХРАНЕНИЙ ---
-        function requestSave() {
-            socket.emit('request_save');
-        }
+        // --- БИБЛИОТЕКА (js/library-ui.js): сохранения, персонажи и картинки лежат в папке content/ ---
+        let pendingPreset = null; // Персонаж из библиотеки, ожидающий клика по сетке
 
-        function handleLoadSave(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    const saveData = JSON.parse(e.target.result);
-                    if (confirm("Вы уверены? Текущая карта будет безвозвратно перезаписана!")) {
-                        socket.emit('load_save', saveData);
-                    }
-                } catch (err) {
-                    addLog("КРИТИЧЕСКАЯ ОШИБКА: Поврежденный файл сохранения.", false);
-                }
-            };
-            reader.readAsText(file);
-            event.target.value = ''; // Сбрасываем инпут
-        }
-        // --- ПРЕСЕТЫ ПЕРСОНАЖЕЙ (кэш в браузере ГМа) ---
-        const PRESETS_STORAGE_KEY = 'abordage_character_presets';
-        let characterPresets = [];
-        let pendingPreset = null; // Пресет, ожидающий клика по сетке
-
-        function loadPresetsFromStorage() {
-            try {
-                const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
-                characterPresets = raw ? JSON.parse(raw) : [];
-            } catch (e) {
-                characterPresets = [];
-            }
-            renderPresetList();
-        }
-
-        function savePresetsToStorage() {
-            localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(characterPresets));
-        }
-
-        function renderPresetList() {
-            const list = document.getElementById('preset-list');
-            if (!list) return;
-            list.innerHTML = '';
-            characterPresets.forEach((p, index) => {
-                const chip = document.createElement('div');
-                chip.style.cssText = 'display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.3); padding:5px 8px; font-size:11px;';
-                chip.innerHTML = `
-                    <span style="cursor:pointer;" onclick="prepareSpawnFromPreset(${index})" title="Кликните, затем кликните по сетке">▶ ${p.name || 'Без имени'}</span>
-                    <span style="cursor:pointer; color:#ff5555; font-weight:bold;" onclick="deletePreset(${index})" title="Удалить пресет из кэша">✕</span>
-                `;
-                list.appendChild(chip);
-            });
-        }
-
-        function handlePresetImport(event) {
-            const files = event.target.files;
-            if (!files || files.length === 0) return;
-            Array.from(files).forEach(file => {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        const data = JSON.parse(e.target.result);
-                        const presetsToAdd = Array.isArray(data) ? data : [data];
-                        characterPresets = characterPresets.concat(presetsToAdd);
-                        savePresetsToStorage();
-                        renderPresetList();
-                        addLog(`Импортировано пресетов: ${presetsToAdd.length}.`, true);
-                    } catch (err) {
-                        addLog("ОШИБКА: Файл пресета повреждён или это не JSON.", false);
-                    }
-                };
-                reader.readAsText(file);
-            });
-            event.target.value = '';
-        }
-
-        function deletePreset(index) {
-            const p = characterPresets[index];
-            if (!p || !confirm(`Удалить пресет "${p.name}" из кэша браузера?`)) return;
-            characterPresets.splice(index, 1);
-            savePresetsToStorage();
-            renderPresetList();
-        }
-
-        function exportSelectedAsPreset() {
-            const ent = localEntities.find(e => e.id === selectedEntityId);
-            if (!ent) { addLog("Сначала выделите фишку на карте или в очереди, чтобы экспортировать её как пресет.", false); return; }
-
-            const preset = {
-                name: ent.name,
-                avatarUrl: ent.avatarUrl,
-                description: ent.description,
-                affiliation: ent.affiliation,
-                maxHp: ent.maxHp,
-                maxConcentration: ent.maxConcentration,
-                mobility: ent.baseMobility,
-                armor: ent.armor,
-                barrierArmor: ent.barrierArmor,
-                tankWithConcentration: ent.tankWithConcentration,
-                presets: ent.presets || []
-            };
-
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(preset, null, 2));
-            const anchor = document.createElement('a');
-            anchor.setAttribute("href", dataStr);
-            anchor.setAttribute("download", `preset_${(ent.name || 'entity').replace(/[^a-zA-Zа-яА-Я0-9]/g, '_')}.json`);
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
-            addLog(`Пресет "${ent.name}" сохранён на устройство.`, true);
-        }
-
-        function prepareSpawnFromPreset(index) {
-            pendingPreset = characterPresets[index];
-            isSpawning = true;
-            addLog(`Кликните по сетке, чтобы разместить "${pendingPreset.name}".`, true);
+        // Сохранить выбранную фишку как персонажа в библиотеку (content/characters/Из игры)
+        function exportSelectedAsPreset(id) {
+            id = id || selectedEntityId;
+            if (!id) { addLog("Сначала выделите фишку на карте или в очереди.", false); return; }
+            socket.emit('save_character_to_library', { id });
         }
 
         async function initApp() {
@@ -484,8 +420,8 @@
 
             document.getElementById('gm-tools').style.display = effectiveIsGM ? 'flex' : 'none';
             document.getElementById('end-round-btn').style.display = effectiveIsGM ? 'block' : 'none';
-            document.getElementById('presets-bar').style.display = effectiveIsGM ? 'flex' : 'none';
             
+            document.body.classList.toggle('is-gm', effectiveIsGM);
             if (!effectiveIsGM) {
                 const modeSelect = document.getElementById('mode-select');
                 if (modeSelect) modeSelect.value = 'play';
@@ -598,21 +534,10 @@
                 if (selectedEntityId === id) { selectedEntityId = null; reachableData = null; plannedPath = []; }
                 renderQueue(); drawMap();
             });
-            socket.on('save_data_response', (data) => {
-                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data));
-                const downloadAnchorNode = document.createElement('a');
-                downloadAnchorNode.setAttribute("href", dataStr);
-                const date = new Date().toISOString().slice(0, 10);
-                downloadAnchorNode.setAttribute("download", `abordage_campaign_${date}.json`);
-                document.body.appendChild(downloadAnchorNode);
-                downloadAnchorNode.click();
-                downloadAnchorNode.remove();
-                addLog("Файл кампании сохранен на ваше устройство.", true);
-            });
+            socket.on('library_result', (r) => { if (window.onLibraryResult) window.onLibraryResult(r); });
         }
 
         // --- ИНСТРУМЕНТЫ ГМА И РАУНДЫ ---
-        function setMapBackground() { socket.emit('update_background', { url: document.getElementById('bg-url-input').value }); }
         let isSpawning = false;
         function prepareSpawn() {
             isSpawning = true;
@@ -794,7 +719,7 @@
                 const teamColor = isPlayer ? '#00ff00' : (ent.affiliation === 'enemy' ? '#ff0000' : '#ffff00');
                 const bgColor = isPlayer ? 'rgba(0, 255, 0, 0.1)' : (ent.affiliation === 'enemy' ? 'rgba(255, 0, 0, 0.1)' : 'rgba(255, 255, 0, 0.1)');
                 // Проверяем, где лежит ссылка на аватар (в ent.avatarUrl или ent.avatar)
-                const avatar = ent.avatarUrl || ent.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+                const avatar = ent.avatarUrl || ent.avatar || DEFAULT_AVATAR;
                 const checkmark = ent.hasActedThisRound ? ' <span style="color:#00ff00; font-size:16px;">✓</span>' : '';
                 const outOfTurnBadge = ent.allowOutOfTurn ? ' <span title="ГМ разрешил внеочередное управление" style="color:#ffff00;">⚡</span>' : '';
 
@@ -833,7 +758,7 @@
                 div.style.transition = 'all 0.2s ease';
 
                 // Выделение фишки при клике на плашку
-                div.onclick = () => selectEntity(ent.id);
+                div.onclick = () => { selectEntity(ent.id); if (selectedEntityId === ent.id && typeof flyToEntity === 'function') flyToEntity(ent.id); if (typeof closeMobilePanels === 'function') closeMobilePanels(); };
 
                 div.innerHTML = `
                     ${bossDiamond}
@@ -879,10 +804,14 @@
                 gmControls.style.display = 'block';
                 content.innerHTML = `
                     <div style="display: flex; gap: 10px; margin-bottom: 10px;">
-                        <img src="${avatar}" style="width: 64px; height: 64px; border: 1px solid white; object-fit: cover;">
+                        <img id="cc-avatar-preview" src="${avatar}" style="width: 64px; height: 64px; border: 1px solid white; object-fit: cover;">
                         <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 5px;">
-                            <label style="font-size: 10px;">URL АВАТАРА:</label>
-                            <input type="text" id="cc-avatar" value="${ent.avatarUrl || ''}" placeholder="https://..." style="background: black; color: white; border: 1px solid white; padding: 5px; font-family: inherit;">
+                            <label style="font-size: 10px;">АВАТАР:</label>
+                            <input type="hidden" id="cc-avatar" value="${ent.avatarUrl || ''}">
+                            <div style="display: flex; gap: 5px;">
+                                <button type="button" class="btn-action" onclick="chooseCardAvatar()" style="padding: 5px 8px; font-size: 11px;">ВЫБРАТЬ…</button>
+                                <button type="button" class="btn-action" onclick="clearCardAvatar()" style="padding: 5px 8px; font-size: 11px; background: #333; color: white; border: 1px solid white;">СБРОСИТЬ</button>
+                            </div>
                         </div>
                     </div>
                     
@@ -1019,6 +948,7 @@
 
         // ГМ всегда видит кнопку удаления, независимо от режима симуляции
         if (isRealGM) {
+            buttonsHtml += `<button class="btn-action" style="width: 100%; background: #00aa00; color: white; margin-bottom: 10px; font-weight: bold;" onclick="exportSelectedAsPreset('${ent.id}'); closeCharacterCard();">💾 СОХРАНИТЬ В БИБЛИОТЕКУ</button>`;
             buttonsHtml += `<button class="btn-action" style="width: 100%; background: #ff0000; color: white; margin-bottom: 10px;" onclick="deleteEntity('${ent.id}')">УДАЛИТЬ ФИШКУ</button>`;
         }
 
@@ -1263,7 +1193,7 @@
                     for (let step of plannedPath) { ctx.lineTo(step.x * CELL_SIZE + CELL_SIZE/2, step.y * CELL_SIZE + CELL_SIZE/2); }
                     ctx.stroke(); ctx.setLineDash([]); 
                     const cost = Math.ceil(reachableData.costs[plannedTarget.y][plannedTarget.x]);
-                    ctx.fillStyle = '#0099ff'; ctx.font = '12px Courier New'; ctx.fillText(`-${cost} УЕ`, tx + 2, ty - 5);
+                    ctx.fillStyle = '#0099ff'; ctx.font = '600 12px "Exo 2", sans-serif'; ctx.fillText(`-${cost} УЕ`, tx + 2, ty - 5);
                 }
             }
 
@@ -1297,7 +1227,7 @@
                         const midY = (startCy + endCy) / 2;
                         
                         ctx.fillStyle = isAlly ? '#00ff00' : '#ff0000';
-                        ctx.font = 'bold 12px Courier New';
+                        ctx.font = 'bold 12px "Exo 2", sans-serif';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
                         
@@ -1326,7 +1256,7 @@
                 ctx.fill();
 
                 // Отрисовка портрета (аватарки) внутри круга
-                const avatarImg = getAvatarImage(ent.avatarUrl || ent.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png');
+                const avatarImg = getAvatarImage(ent.avatarUrl || ent.avatar || DEFAULT_AVATAR);
                 
                 ctx.save();
                 ctx.beginPath();
@@ -1378,7 +1308,7 @@
                     ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
                     ctx.fillRect(hoverCell.x * CELL_SIZE, hoverCell.y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
                     
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'; ctx.font = 'bold 12px Courier New';
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'; ctx.font = 'bold 12px "Exo 2", sans-serif';
                     ctx.fillText(getCordStr(hoverCell.x, hoverCell.y), hoverCell.x * CELL_SIZE + 4, hoverCell.y * CELL_SIZE + 14);
                 }
             }
@@ -1587,8 +1517,7 @@
         };
 
         initApp();
-        loadPresetsFromStorage();
-    </script>
+            </script>
     <script src="effects.js"></script>
     <script src="combat.js"></script>
 </body>

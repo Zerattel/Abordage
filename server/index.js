@@ -36,6 +36,17 @@ const session = require('express-session');
 const socketIo = require('socket.io');
 
 const authRouter = require('./auth');
+const fs = require('fs');
+const lib = require('./library');
+
+// Библиотека контента (карты, персонажи, картинки): папка content/, она не попадает в git
+lib.ensureLibrary();
+try {
+    if (!fs.readdirSync(path.join(lib.ROOT, 'characters')).some((f) => f.endsWith('.json'))) {
+        const n = lib.migrateLegacyPresets();
+        if (n) console.log(`[БИБЛИОТЕКА] Старые пресеты перенесены в content/characters: ${n}`);
+    }
+} catch (e) { /* не критично */ }
 
 const app = express();
 
@@ -68,6 +79,18 @@ app.use(sessionMiddleware);
 io.engine.use(sessionMiddleware);
 
 app.use('/auth/discord', authRouter);
+// Картинки из библиотеки (аватары, фоны карт) видят только вошедшие через Discord
+app.use('/media', (req, res, next) => {
+    if (!(req.session && req.session.user)) return res.status(401).end();
+    next();
+}, express.static(lib.MEDIA_DIR, { maxAge: '5m' }));
+
+// Содержимое библиотеки (карты и персонажи могут быть спойлерами): только Рассказчику и только чтение
+app.use('/api/library', (req, res, next) => {
+    if (!(req.session && req.session.user && req.session.user.isGM)) return res.status(403).json({ error: 'Только для Рассказчика' });
+    next();
+}, lib.createRouter({ write: false }));
+
 app.use(express.static(path.join(__dirname, '../public')));
 
 // Список звуков выбора юнитов: просто клади файлы в public/sounds/select (см. README.txt в этой папке)
@@ -119,6 +142,44 @@ function makeBar(value, max, filledEmoji, emptyEmoji) {
 const connectedClients = {}; // Хранилище всех подключенных пользователей
 // Логика WebSockets
 // Логика WebSockets
+// ---------- Загрузка карты из библиотеки ----------
+function normalizeMapData(d) {
+    const gridIn = Array.isArray(d.grid) ? d.grid : [];
+    const size = Math.max(5, Math.min(100, parseInt(d.size) || gridIn.length || 20));
+    const grid = Array.from({ length: size }, (_, y) => Array.from({ length: size }, (_, x) => {
+        const v = gridIn[y] && gridIn[y][x];
+        return Number.isInteger(v) && v >= 0 && v <= 5 ? v : 1;
+    }));
+    return { grid, size };
+}
+
+// Фишки в файле бывают двух видов: из настоящего сохранения (есть id) и заготовки из редактора (id нет)
+function applyMapData(data) {
+    const { grid, size } = normalizeMapData(data);
+    gameState.mapGrid = grid;
+    gameState.GRID_SIZE = size;
+    gameState.mapBackground = typeof data.background === 'string' && data.background ? data.background : null;
+    gameState.currentRound = Math.max(1, parseInt(data.currentRound) || 1);
+    const list = Array.isArray(data.entities) ? data.entities.slice(0, 300) : [];
+    gameState.entities = list.filter((e) => e && typeof e === 'object').map((entData) => {
+        const x = Math.max(0, Math.min(size - 1, parseInt(entData.x) || 0));
+        const y = Math.max(0, Math.min(size - 1, parseInt(entData.y) || 0));
+        if (entData.id) {
+            const ent = new gameState.Entity({ name: entData.name, affiliation: entData.affiliation, x, y });
+            Object.assign(ent, entData, { x, y }); // накатываем сохранённые статы (УЕЗ, броня, эффекты и т.д.)
+            return ent;
+        }
+        return new gameState.Entity(Object.assign({}, entData, { x, y })); // заготовка из редактора
+    });
+    io.emit('init_map', {
+        grid: gameState.mapGrid,
+        size: gameState.GRID_SIZE,
+        background: gameState.mapBackground,
+        entities: gameState.entities,
+        currentRound: gameState.currentRound
+    });
+}
+
 io.on('connection', (socket) => {
     const user = socket.request.session.user;
     if (!user) { socket.disconnect(); return; }
@@ -330,43 +391,55 @@ io.on('connection', (socket) => {
     });
 
     // Экспорт сохранения
-    socket.on('request_save', () => {
-        if (user.isGM) {
-            const saveData = {
-                grid: gameState.mapGrid,
-                size: gameState.GRID_SIZE,
-                background: gameState.mapBackground,
-                entities: gameState.entities,
-                currentRound: gameState.currentRound
-            };
-            socket.emit('save_data_response', saveData);
+    // ---------- БИБЛИОТЕКА: загрузка и сохранение (только Рассказчик) ----------
+    socket.on('load_map_from_library', (data) => {
+        if (!user.isGM) return;
+        try {
+            const obj = lib.readJson(String((data || {}).path || ''));
+            if (lib.detectKind(obj) !== 'map') throw new lib.LibError('Это не карта');
+            applyMapData(obj);
+            io.emit('system_log', { message: `Рассказчик загрузил карту «${obj.name || data.path}».`, isSystem: true });
+        } catch (e) {
+            socket.emit('library_result', { ok: false, message: 'Не удалось загрузить карту: ' + e.message });
         }
     });
 
-    // Импорт сохранения
-    socket.on('load_save', (saveData) => {
-        if (user.isGM && saveData) {
-            gameState.mapGrid = saveData.grid || [];
-            gameState.GRID_SIZE = saveData.size || 20;
-            gameState.mapBackground = saveData.background || null;
-            gameState.currentRound = saveData.currentRound || 1;
-            
-            // Восстанавливаем сущности, бережно перенося их свойства
-            gameState.entities = (saveData.entities || []).map(entData => {
-                const newEnt = new gameState.Entity({ name: entData.name, affiliation: entData.affiliation, x: entData.x, y: entData.y });
-                Object.assign(newEnt, entData); // Накатываем сохраненные статы (УЕЗ, броня и т.д.)
-                return newEnt;
+    socket.on('save_map_to_library', (data) => {
+        if (!user.isGM) return;
+        try {
+            const name = lib.cleanName((data || {}).name, 'Сохранение');
+            const rel = `maps/Сохранения/${name}.json`;
+            if (fs.existsSync(lib.safePath(rel).full) && !(data && data.overwrite)) {
+                return socket.emit('library_result', { ok: false, exists: true, name, message: 'Такое сохранение уже есть.' });
+            }
+            lib.writeJson(rel, {
+                kind: 'map', name, savedAt: new Date().toISOString(),
+                size: gameState.GRID_SIZE, grid: gameState.mapGrid, background: gameState.mapBackground || '',
+                currentRound: gameState.currentRound, entities: gameState.entities
             });
+            socket.emit('library_result', { ok: true, message: `Карта сохранена в библиотеку: ${rel}` });
+        } catch (e) {
+            socket.emit('library_result', { ok: false, message: 'Не удалось сохранить: ' + e.message });
+        }
+    });
 
-            // Заставляем всех клиентов принудительно перезагрузить карту
-            io.emit('init_map', {
-                grid: gameState.mapGrid,
-                size: gameState.GRID_SIZE,
-                background: gameState.mapBackground,
-                entities: gameState.entities,
-                currentRound: gameState.currentRound
-            });
-            io.emit('system_log', { message: "Рассказчик загрузил новую тактическую обстановку из резервной копии.", isSystem: true });
+    socket.on('save_character_to_library', (data) => {
+        if (!user.isGM) return;
+        const ent = gameState.entities.find((e) => e.id === (data || {}).id);
+        if (!ent) return;
+        try {
+            const preset = {
+                kind: 'character', name: ent.name, avatarUrl: ent.avatarUrl || '', description: ent.description || '', affiliation: ent.affiliation,
+                maxHp: ent.maxHp, maxConcentration: ent.maxConcentration, mobility: ent.baseMobility, armor: ent.armor,
+                barrierArmor: ent.barrierArmor, tankWithConcentration: !!ent.tankWithConcentration, presets: ent.presets || []
+            };
+            const base = lib.cleanName(ent.name, 'Персонаж');
+            let rel = `characters/Из игры/${base}.json`;
+            for (let i = 2; fs.existsSync(lib.safePath(rel).full) && i < 100; i++) rel = `characters/Из игры/${base} (${i}).json`;
+            lib.writeJson(rel, preset, { overwrite: false });
+            socket.emit('library_result', { ok: true, message: `Персонаж «${ent.name}» сохранён в библиотеку: ${rel}` });
+        } catch (e) {
+            socket.emit('library_result', { ok: false, message: 'Не удалось сохранить персонажа: ' + e.message });
         }
     });
 

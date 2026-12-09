@@ -9,5 +9,6 @@
   "armor": 0,
   "barrierArmor": 0,
   "tankWithConcentration": false,
-  "attackPresets": []
+  "attackPresets": [],
+  "kind": "character"
 }

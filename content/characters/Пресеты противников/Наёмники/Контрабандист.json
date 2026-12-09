@@ -1,0 +1,22 @@
+{
+  "name": "Контрабандист",
+  "avatarUrl": "/media/avatars/Контрабандист.webp",
+  "description": "",
+  "affiliation": "enemy",
+  "maxHp": 100,
+  "maxConcentration": 0,
+  "mobility": 13,
+  "armor": 0,
+  "barrierArmor": 0,
+  "tankWithConcentration": false,
+  "presets": [
+    {
+      "name": "Строй",
+      "attack": "5d4",
+      "threshold": 1,
+      "range": 15,
+      "armorPen": 0
+    }
+  ],
+  "kind": "character"
+}

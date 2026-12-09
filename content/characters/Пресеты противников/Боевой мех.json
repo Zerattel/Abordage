@@ -1,0 +1,22 @@
+{
+  "kind": "character",
+  "name": "Боевой мех",
+  "avatarUrl": "/media/avatars/45b20mq.png",
+  "description": "",
+  "affiliation": "enemy",
+  "maxHp": 100,
+  "maxConcentration": 0,
+  "mobility": 6,
+  "armor": 2,
+  "barrierArmor": 0,
+  "tankWithConcentration": false,
+  "presets": [
+    {
+      "name": "Пулемёт",
+      "attack": "6d5",
+      "threshold": 2,
+      "range": 10,
+      "armorPen": 0
+    }
+  ]
+}

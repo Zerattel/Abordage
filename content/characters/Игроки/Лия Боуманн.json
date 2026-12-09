@@ -1,0 +1,22 @@
+{
+  "kind": "character",
+  "name": "Лия Боуманн",
+  "avatarUrl": "https://i.ibb.co/cSH9ZDRb/image.png",
+  "description": "",
+  "affiliation": "player",
+  "maxHp": 100,
+  "maxConcentration": 0,
+  "mobility": 15,
+  "armor": 0,
+  "barrierArmor": 0,
+  "tankWithConcentration": false,
+  "presets": [
+    {
+      "name": "Ашот",
+      "attack": "1d20",
+      "threshold": 3,
+      "range": 5,
+      "armorPen": 1
+    }
+  ]
+}

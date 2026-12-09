@@ -1,0 +1,22 @@
+{
+  "name": "Торпеда",
+  "avatarUrl": "/media/avatars/Торпеда.webp",
+  "description": "",
+  "affiliation": "enemy",
+  "maxHp": 120,
+  "maxConcentration": 0,
+  "mobility": 15,
+  "armor": 2,
+  "barrierArmor": 0,
+  "tankWithConcentration": false,
+  "presets": [
+    {
+      "name": "Строй",
+      "attack": "1d35",
+      "threshold": 1,
+      "range": 30,
+      "armorPen": 0
+    }
+  ],
+  "kind": "character"
+}
